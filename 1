@@ -1,0 +1,18 @@
+& {
+    $ErrorActionPreference = 'Stop'
+    $url = 'https://zaidfahem.github.io/s/Morabaa-v4-PowerShell.txt'
+    $client = New-Object System.Net.WebClient
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $client.DownloadData($url)
+        $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '')
+        if ($hash -ne '0CDAE474DA2FBAB158F7D35CA29B8C2DB4D55FB80095BD0BE917B507693B9291') {
+            throw 'Morabaa v4 file verification failed.'
+        }
+        $script = [Text.Encoding]::UTF8.GetString($bytes)
+    } finally {
+        $client.Dispose()
+        $sha.Dispose()
+    }
+    & ([scriptblock]::Create($script))
+}
