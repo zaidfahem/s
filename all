@@ -58,63 +58,86 @@ if ($Tool -ne 'Menu') {
     return
 }
 $xml=@"
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" Width="470" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" Background="#F2F5FA" FontFamily="Segoe UI">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" Width="470" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" WindowStyle="None" ShowActivated="True" Topmost="True" Background="#0E141F" FontFamily="Segoe UI">
 <Window.Resources>
 <Style TargetType="Button">
 <Setter Property="Cursor" Value="Hand"/>
 <Setter Property="Margin" Value="0,0,0,12"/>
 <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-<Border Name="Box" Background="White" CornerRadius="15" BorderBrush="#DFE6EF" BorderThickness="1" Padding="18,16"><ContentPresenter/></Border>
+<Border Name="Box" Background="#192334" CornerRadius="15" BorderBrush="#2B394D" BorderThickness="1" Padding="18,16"><ContentPresenter/></Border>
 <ControlTemplate.Triggers>
-<Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#389DA1"/><Setter TargetName="Box" Property="Background" Value="#F7FFFE"/></Trigger>
-<Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#2872CF"/></Trigger>
-<Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Background" Value="#DEF4F3"/></Trigger>
+<Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#60D6CC"/><Setter TargetName="Box" Property="Background" Value="#223148"/></Trigger>
+<Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#76B6FF"/></Trigger>
+<Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Background" Value="#304560"/></Trigger>
 </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
 </Style></Window.Resources>
-<StackPanel>
-<Border Background="#10263E" Padding="26,22">
+<Border BorderThickness="1" BorderBrush="#304057" Background="#0E141F"><StackPanel>
+<Grid Background="Transparent">
+<StackPanel Name="TitleBar" Background="Transparent" Orientation="Horizontal" Margin="0,0,84,0">
+<Path Margin="20,0,0,0" VerticalAlignment="Center" Fill="#53E1CB" Data="M0,0 H6 V6 H0 Z M8,0 H14 V6 H8 Z M0,8 H6 V14 H0 Z M8,8 H14 V14 H8 Z"/>
+<TextBlock Text="MORABAA" VerticalAlignment="Center" FontSize="11" FontWeight="Bold" Foreground="#98ABC4" Margin="8,0,0,0"/></StackPanel>
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+<StackPanel.Resources><Style TargetType="Button">
+<Setter Property="Width" Value="42"/><Setter Property="Height" Value="36"/>
+<Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+<Border Name="Cap" Background="Transparent"><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
+<ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cap" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/></Trigger></ControlTemplate.Triggers>
+</ControlTemplate></Setter.Value></Setter></Style></StackPanel.Resources>
+<Button Name="Min" Background="#26364C" AutomationProperties.Name="Minimize"><Path Data="M0,5 H11" Stroke="#CFDAEB" StrokeThickness="1.4"/></Button>
+<Button Name="Quit" Background="#BF3349" AutomationProperties.Name="Close"><Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="#CFDAEB" StrokeThickness="1.4"/></Button>
+</StackPanel></Grid>
+<Border Padding="26,10,26,0">
 <Grid>
 <StackPanel HorizontalAlignment="Right">
 <TextBlock Text="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" FlowDirection="RightToLeft" FontSize="26" FontWeight="Bold" Foreground="White"/>
-<TextBlock Text="&#1575;&#1582;&#1578;&#1585; &#1575;&#1604;&#1571;&#1583;&#1575;&#1577; &#1575;&#1604;&#1604;&#1610; &#1578;&#1585;&#1610;&#1583; &#1578;&#1601;&#1578;&#1581;&#1607;&#1575;" FlowDirection="RightToLeft" FontSize="14" Foreground="#C0D4E8" Margin="0,5,0,0"/>
+<TextBlock Text="&#1575;&#1582;&#1578;&#1585; &#1575;&#1604;&#1571;&#1583;&#1575;&#1577; &#1575;&#1604;&#1604;&#1610; &#1578;&#1585;&#1610;&#1583; &#1578;&#1601;&#1578;&#1581;&#1607;&#1575;" FlowDirection="RightToLeft" FontSize="14" Foreground="#A6B6CC" Margin="0,5,0,0"/>
 </StackPanel>
-<Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#174552" CornerRadius="14" Padding="12,5">
+<Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#133733" CornerRadius="14" Padding="12,5">
 <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#4CE3B4" Margin="0,0,7,0"/><TextBlock Text="&#1605;&#1587;&#1572;&#1608;&#1604;" FontSize="13" Foreground="#C0F9E9"/></StackPanel></Border>
 </Grid></Border>
 <StackPanel Margin="22,22,22,10">
 <Button Name="Printers" Tag="Printers">
 <Grid>
-<Border Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#D9F7F1" CornerRadius="13">
-<Canvas Width="24" Height="24"><Path Stroke="#036B69" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M6,8 V3 H18 V8 M6,17 H3 V8 H21 V17 H18 M6,14 H18 V21 H6 Z M17,11 H18"/></Canvas></Border>
-<StackPanel Margin="24,0,66,0" FlowDirection="RightToLeft">
-<TextBlock Text="&#1573;&#1583;&#1575;&#1585;&#1577; &#1575;&#1604;&#1591;&#1575;&#1576;&#1593;&#1575;&#1578;" FontWeight="SemiBold" FontSize="19" Foreground="#122942"/>
-<TextBlock Text="&#1573;&#1593;&#1583;&#1575;&#1583; &#1575;&#1604;&#1591;&#1575;&#1576;&#1593;&#1575;&#1578; &#1608;&#1573;&#1583;&#1575;&#1585;&#1578;&#1607;&#1575;" FontSize="13" Margin="0,3,0,0" Foreground="#52677D"/>
+<Border Width="58" Height="58" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#113F40" CornerRadius="13">
+<Canvas Width="32" Height="32"><Path Stroke="#52E6D2" StrokeThickness="2.1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M8,11 V3 H24 V11 M8,23 H3 V11 H29 V23 H24 M8,18 H24 V29 H8 Z M12,22 H20 M12,25 H18 M23,14.5 H25"/></Canvas></Border>
+<StackPanel Margin="24,0,74,0" VerticalAlignment="Center" FlowDirection="RightToLeft">
+<TextBlock Text="&#1573;&#1583;&#1575;&#1585;&#1577; &#1575;&#1604;&#1591;&#1575;&#1576;&#1593;&#1575;&#1578;" FontWeight="SemiBold" FontSize="19" Foreground="#F4F8FF"/>
+<TextBlock Text="&#1573;&#1593;&#1583;&#1575;&#1583; &#1575;&#1604;&#1591;&#1575;&#1576;&#1593;&#1575;&#1578; &#1608;&#1573;&#1583;&#1575;&#1585;&#1578;&#1607;&#1575;" FontSize="13" Margin="0,3,0,0" Foreground="#ADBDD3"/>
 </StackPanel>
-<Path Data="M8,0 L1,7 L8,14" Stroke="#7289A1" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+<Path Data="M8,0 L1,7 L8,14" Stroke="#8B9DB7" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 </Grid></Button>
 <Button Name="Update" Tag="Update">
 <Grid>
-<Border Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E4EDFF" CornerRadius="13">
-<Canvas Width="24" Height="24"><Path Stroke="#315CC2" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,10 A8,8 0 0 1 19,8 M19,3 V8 H14 M20,14 A8,8 0 0 1 5,16 M5,21 V16 H10"/></Canvas></Border>
-<StackPanel Margin="24,0,66,0" FlowDirection="RightToLeft">
-<TextBlock Text="&#1578;&#1581;&#1583;&#1610;&#1579; &#1587;&#1575;&#1576;&#1593;" FontWeight="SemiBold" FontSize="19" Foreground="#122942"/>
-<TextBlock Text="&#1601;&#1578;&#1581; &#1605;&#1593;&#1575;&#1604;&#1580; &#1578;&#1581;&#1583;&#1610;&#1579; &#1575;&#1604;&#1576;&#1585;&#1606;&#1575;&#1605;&#1580;" FontSize="13" Margin="0,3,0,0" Foreground="#52677D"/>
+<Border Width="58" Height="58" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#1A365C" CornerRadius="13">
+<Canvas Width="32" Height="32"><Path Stroke="#78B6FF" StrokeThickness="2.1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,14 A12,12 0 0 1 26,9 M26,3 V10 H19 M28,18 A12,12 0 0 1 6,23 M6,29 V22 H13 M16,10 V21 M12,17 L16,21 L20,17"/></Canvas></Border>
+<StackPanel Margin="24,0,74,0" VerticalAlignment="Center" FlowDirection="RightToLeft">
+<TextBlock Text="&#1578;&#1581;&#1583;&#1610;&#1579; &#1587;&#1575;&#1576;&#1593;" FontWeight="SemiBold" FontSize="19" Foreground="#F4F8FF"/>
+<TextBlock Text="&#1601;&#1578;&#1581; &#1605;&#1593;&#1575;&#1604;&#1580; &#1578;&#1581;&#1583;&#1610;&#1579; &#1575;&#1604;&#1576;&#1585;&#1606;&#1575;&#1605;&#1580;" FontSize="13" Margin="0,3,0,0" Foreground="#ADBDD3"/>
 </StackPanel>
-<Path Data="M8,0 L1,7 L8,14" Stroke="#7289A1" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+<Path Data="M8,0 L1,7 L8,14" Stroke="#8B9DB7" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 </Grid></Button>
 <Button Name="V4" Tag="V4">
 <Grid>
-<Border Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#F0E8FF" CornerRadius="13">
-<Canvas Width="24" Height="24"><Path Stroke="#7746BC" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,6 A8,3 0 1 0 20,6 A8,3 0 1 0 4,6 V18 A8,3 0 0 0 20,18 V6 M4,12 A8,3 0 0 0 20,12"/></Canvas></Border>
-<StackPanel Margin="24,0,66,0" FlowDirection="RightToLeft">
-<TextBlock Text="&#1587;&#1581;&#1576; &#1583;&#1575;&#1578;&#1575; SQL" FontWeight="SemiBold" FontSize="19" Foreground="#122942"/>
-<TextBlock Text="&#1601;&#1578;&#1581; &#1571;&#1583;&#1575;&#1577; &#1587;&#1581;&#1576; &#1575;&#1604;&#1576;&#1610;&#1575;&#1606;&#1575;&#1578;" FontSize="13" Margin="0,3,0,0" Foreground="#52677D"/>
+<Border Width="58" Height="58" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#352855" CornerRadius="13">
+<Canvas Width="32" Height="32"><Path Stroke="#C4A1FF" StrokeThickness="2.1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,7 A10,4 0 1 0 23,7 A10,4 0 1 0 3,7 V23 A10,4 0 0 0 16,27 M23,7 V12 M3,15 Q6,20 17,19 M24,16 V29 M19,24 L24,29 L29,24"/></Canvas></Border>
+<StackPanel Margin="24,0,74,0" VerticalAlignment="Center" FlowDirection="RightToLeft">
+<TextBlock Text="&#1587;&#1581;&#1576; &#1583;&#1575;&#1578;&#1575; SQL" FontWeight="SemiBold" FontSize="19" Foreground="#F4F8FF"/>
+<TextBlock Text="&#1601;&#1578;&#1581; &#1571;&#1583;&#1575;&#1577; &#1587;&#1581;&#1576; &#1575;&#1604;&#1576;&#1610;&#1575;&#1606;&#1575;&#1578;" FontSize="13" Margin="0,3,0,0" Foreground="#ADBDD3"/>
 </StackPanel>
-<Path Data="M8,0 L1,7 L8,14" Stroke="#7289A1" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+<Path Data="M8,0 L1,7 L8,14" Stroke="#8B9DB7" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 </Grid></Button>
-</StackPanel></StackPanel></Window>
+</StackPanel></StackPanel></Border></Window>
 "@
 $window=[Windows.Markup.XamlReader]::Parse($xml)
+$window.FindName('TitleBar').Add_MouseLeftButtonDown({ if ($_.LeftButton -eq 'Pressed') { $window.DragMove() } })
+$window.FindName('Min').Add_Click({ $window.WindowState='Minimized' })
+$window.FindName('Quit').Add_Click({ $window.Close() })
+$window.Add_ContentRendered({
+    $window.WindowState='Normal'
+    [void]$window.Activate()
+    $window.Topmost=$false
+    [void]$window.FindName('Printers').Focus()
+})
 $launcher=$PSCommandPath
 $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 foreach ($key in 'Printers','Update','V4') {
@@ -140,7 +163,7 @@ try {
         ArgumentList='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$path+'"'
         Wait=$true
         PassThru=$true
-        WindowStyle='Minimized'
+        WindowStyle='Hidden'
     }
     if (!$admin) { $launch.Verb='RunAs' }
     $process=Start-Process @launch
