@@ -1,7 +1,7 @@
 & {
 $ErrorActionPreference='Stop'
 $source=@'
-param([ValidateSet('Printers','Update','V4','Menu')][string]$Tool='Menu',[string]$Release='')
+param([ValidateSet('Printers','Update','V4','Menu')][string]$Tool='Menu')
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $env:MORABAA_SQL_PASSWORD=$null
@@ -42,14 +42,24 @@ function Start-Release([string]$Spec) {
         Remove-Item -LiteralPath $engine,$gui -Force -ErrorAction SilentlyContinue
     }
 }
-function Get-ReadyRelease {
-    if ($null -ne $pending -and $pending.Status -eq 'RanToCompletion') {
-        try { return Read-Release $pending.Result } catch { return $backup }
-    }
-    return $backup
+function Get-CurrentRelease {
+    $probe=[Net.Http.HttpClient]::new()
+    $probe.Timeout=[TimeSpan]::FromSeconds(3)
+    $probe.MaxResponseContentBufferSize=65536
+    try {
+        $metadata=$probe.GetStringAsync($baseUrl+'main/u.ps1?v='+[DateTime]::UtcNow.Ticks).GetAwaiter().GetResult()
+        return Read-Release $metadata
+    } catch {
+        Write-Warning 'Version check unavailable. Using the verified fallback release.'
+        return $backup
+    } finally { $probe.Dispose() }
 }
 function Start-MorabaaTool($Name) {
-    if ($Name -eq 'Update') { Start-Release $Release; return }
+    if ($Name -eq 'Update') {
+        Write-Host 'Checking Morabaa 7 version...'
+        Start-Release (Get-CurrentRelease)
+        return
+    }
     $links=@{
         Printers='https://p.zaidfahem4.workers.dev'
         V4='https://zaidfahem.github.io/s/Morabaa-v4-PowerShell.txt'
@@ -84,11 +94,6 @@ if ($Tool -ne 'Menu') {
     }
     return
 }
-$pending=$null
-$probe=[Net.Http.HttpClient]::new()
-$probe.Timeout=[TimeSpan]::FromSeconds(6)
-$probe.MaxResponseContentBufferSize=65536
-try { $pending=$probe.GetStringAsync($baseUrl+'main/u.ps1?v='+[DateTime]::UtcNow.Ticks) } catch {}
 $xml=@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" Width="470" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" WindowStyle="None" ShowActivated="True" Topmost="True" Background="#0E141F" FontFamily="Segoe UI">
 <Window.Resources>
@@ -176,12 +181,11 @@ foreach ($key in 'Printers','Update','V4') {
     $window.FindName($key).Add_Click({
         try {
             $arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$this.Tag
-            if ($this.Tag -eq 'Update') { $arguments+=' -Release '+(Get-ReadyRelease) }
             Start-Process -FilePath $exe -ArgumentList $arguments
         } catch { [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa') }
     })
 }
-try { [void]$window.ShowDialog() } finally { $probe.Dispose() }
+[void]$window.ShowDialog()
 '@
 $path=Join-Path $env:LOCALAPPDATA ('MorabaaMenu-'+[guid]::NewGuid().ToString('N')+'.ps1')
 $lock=$null
