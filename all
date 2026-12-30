@@ -38,77 +38,118 @@ function Start-MorabaaTool($Name) {
     $file=Join-Path $env:TEMP ("Morabaa-" + [guid]::NewGuid().ToString('N') + '.ps1')
     try {
         [IO.File]::WriteAllText($file,$code,[Text.Encoding]::UTF8)
-        $secret=Read-Host 'SQL password (Enter for manual entry in updater)' -AsSecureString
-        if ($secret.Length) { $env:MORABAA_SQL_PASSWORD=[Net.NetworkCredential]::new('sa',$secret).Password }
         & $file -Gui
     } finally {
         $env:MORABAA_SQL_PASSWORD=$null
-        if ($secret) { $secret.Dispose() }
         Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
     }
 }
+function Test-Administrator {
+    $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+    return ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+Add-Type -AssemblyName PresentationFramework
+if (!(Test-Administrator)) { throw 'Administrator approval is required.' }
 if ($Tool -ne 'Menu') {
     try { Start-MorabaaTool $Tool } catch {
-        Write-Host $_.Exception.Message -ForegroundColor Red
-        [void](Read-Host 'Press Enter to close')
+        [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa','OK','Error')
         exit 1
     }
     return
 }
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-[Windows.Forms.Application]::EnableVisualStyles()
-$form=[Windows.Forms.Form]::new()
-$form.Text=([uri]::UnescapeDataString('%D8%A3%D8%AF%D9%88%D8%A7%D8%AA%20%D8%A7%D9%84%D9%85%D8%B1%D8%A8%D8%B9'))
-$form.ClientSize=[Drawing.Size]::new(430,356)
-$form.StartPosition='CenterScreen'
-$form.FormBorderStyle='FixedDialog'
-$form.MaximizeBox=$false
-$form.BackColor=[Drawing.Color]::FromArgb(242,246,250)
-$form.Font=[Drawing.Font]::new('Segoe UI',12)
-$form.RightToLeft='Yes'
-$form.AutoScaleMode='Dpi'
-$heading=[Windows.Forms.Label]::new()
-$heading.SetBounds(20,12,390,56)
-$heading.Text=([uri]::UnescapeDataString('%D8%A7%D8%AE%D8%AA%D8%B1%20%D8%A7%D9%84%D8%A3%D8%AF%D8%A7%D8%A9%20%D8%A7%D9%84%D9%84%D9%8A%20%D8%AA%D8%B1%D9%8A%D8%AF%20%D8%AA%D9%81%D8%AA%D8%AD%D9%87%D8%A7'))
-$heading.TextAlign='MiddleCenter'
-$form.Controls.Add($heading)
+$xml=@"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" Width="470" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" Background="#F2F5FA" FontFamily="Segoe UI">
+<Window.Resources>
+<Style TargetType="Button">
+<Setter Property="Cursor" Value="Hand"/>
+<Setter Property="Margin" Value="0,0,0,12"/>
+<Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+<Border Name="Box" Background="White" CornerRadius="15" BorderBrush="#DFE6EF" BorderThickness="1" Padding="18,16"><ContentPresenter/></Border>
+<ControlTemplate.Triggers>
+<Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#389DA1"/><Setter TargetName="Box" Property="Background" Value="#F7FFFE"/></Trigger>
+<Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#2872CF"/></Trigger>
+<Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Background" Value="#DEF4F3"/></Trigger>
+</ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+</Style></Window.Resources>
+<StackPanel>
+<Border Background="#10263E" Padding="26,22">
+<Grid>
+<StackPanel HorizontalAlignment="Right">
+<TextBlock Text="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" FlowDirection="RightToLeft" FontSize="26" FontWeight="Bold" Foreground="White"/>
+<TextBlock Text="&#1575;&#1582;&#1578;&#1585; &#1575;&#1604;&#1571;&#1583;&#1575;&#1577; &#1575;&#1604;&#1604;&#1610; &#1578;&#1585;&#1610;&#1583; &#1578;&#1601;&#1578;&#1581;&#1607;&#1575;" FlowDirection="RightToLeft" FontSize="14" Foreground="#C0D4E8" Margin="0,5,0,0"/>
+</StackPanel>
+<Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#174552" CornerRadius="14" Padding="12,5">
+<StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#4CE3B4" Margin="0,0,7,0"/><TextBlock Text="&#1605;&#1587;&#1572;&#1608;&#1604;" FontSize="13" Foreground="#C0F9E9"/></StackPanel></Border>
+</Grid></Border>
+<StackPanel Margin="22,22,22,10">
+<Button Name="Printers" Tag="Printers">
+<Grid>
+<Border Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#D9F7F1" CornerRadius="13">
+<Canvas Width="24" Height="24"><Path Stroke="#036B69" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M6,8 V3 H18 V8 M6,17 H3 V8 H21 V17 H18 M6,14 H18 V21 H6 Z M17,11 H18"/></Canvas></Border>
+<StackPanel Margin="24,0,66,0" FlowDirection="RightToLeft">
+<TextBlock Text="&#1573;&#1583;&#1575;&#1585;&#1577; &#1575;&#1604;&#1591;&#1575;&#1576;&#1593;&#1575;&#1578;" FontWeight="SemiBold" FontSize="19" Foreground="#122942"/>
+<TextBlock Text="&#1573;&#1593;&#1583;&#1575;&#1583; &#1575;&#1604;&#1591;&#1575;&#1576;&#1593;&#1575;&#1578; &#1608;&#1573;&#1583;&#1575;&#1585;&#1578;&#1607;&#1575;" FontSize="13" Margin="0,3,0,0" Foreground="#52677D"/>
+</StackPanel>
+<Path Data="M8,0 L1,7 L8,14" Stroke="#7289A1" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+</Grid></Button>
+<Button Name="Update" Tag="Update">
+<Grid>
+<Border Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E4EDFF" CornerRadius="13">
+<Canvas Width="24" Height="24"><Path Stroke="#315CC2" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,10 A8,8 0 0 1 19,8 M19,3 V8 H14 M20,14 A8,8 0 0 1 5,16 M5,21 V16 H10"/></Canvas></Border>
+<StackPanel Margin="24,0,66,0" FlowDirection="RightToLeft">
+<TextBlock Text="&#1578;&#1581;&#1583;&#1610;&#1579; &#1587;&#1575;&#1576;&#1593;" FontWeight="SemiBold" FontSize="19" Foreground="#122942"/>
+<TextBlock Text="&#1601;&#1578;&#1581; &#1605;&#1593;&#1575;&#1604;&#1580; &#1578;&#1581;&#1583;&#1610;&#1579; &#1575;&#1604;&#1576;&#1585;&#1606;&#1575;&#1605;&#1580;" FontSize="13" Margin="0,3,0,0" Foreground="#52677D"/>
+</StackPanel>
+<Path Data="M8,0 L1,7 L8,14" Stroke="#7289A1" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+</Grid></Button>
+<Button Name="V4" Tag="V4">
+<Grid>
+<Border Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#F0E8FF" CornerRadius="13">
+<Canvas Width="24" Height="24"><Path Stroke="#7746BC" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,6 A8,3 0 1 0 20,6 A8,3 0 1 0 4,6 V18 A8,3 0 0 0 20,18 V6 M4,12 A8,3 0 0 0 20,12"/></Canvas></Border>
+<StackPanel Margin="24,0,66,0" FlowDirection="RightToLeft">
+<TextBlock Text="&#1587;&#1581;&#1576; &#1583;&#1575;&#1578;&#1575; SQL" FontWeight="SemiBold" FontSize="19" Foreground="#122942"/>
+<TextBlock Text="&#1601;&#1578;&#1581; &#1571;&#1583;&#1575;&#1577; &#1587;&#1581;&#1576; &#1575;&#1604;&#1576;&#1610;&#1575;&#1606;&#1575;&#1578;" FontSize="13" Margin="0,3,0,0" Foreground="#52677D"/>
+</StackPanel>
+<Path Data="M8,0 L1,7 L8,14" Stroke="#7289A1" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+</Grid></Button>
+</StackPanel></StackPanel></Window>
+"@
+$window=[Windows.Markup.XamlReader]::Parse($xml)
 $launcher=$PSCommandPath
 $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$items=[ordered]@{Printers=([uri]::UnescapeDataString('%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%B7%D8%A7%D8%A8%D8%B9%D8%A7%D8%AA'));Update=([uri]::UnescapeDataString('%D8%AA%D8%AD%D8%AF%D9%8A%D8%AB%20%D8%A7%D9%84%D9%85%D8%B1%D8%A8%D8%B9%207'));V4=([uri]::UnescapeDataString('%D8%A7%D9%84%D9%85%D8%B1%D8%A8%D8%B9%204'))}
-$y=78
-foreach ($key in $items.Keys) {
-    $button=[Windows.Forms.Button]::new()
-    $button.SetBounds(28,$y,374,60)
-    $button.Text=$items[$key]
-    $button.Tag=$key
-    $button.FlatStyle='Flat'
-    $button.FlatAppearance.BorderSize=0
-    $button.BackColor=[Drawing.Color]::FromArgb(15,87,104)
-    $button.ForeColor=[Drawing.Color]::White
-    $button.Cursor='Hand'
-    $button.Add_Click({
+foreach ($key in 'Printers','Update','V4') {
+    $window.FindName($key).Add_Click({
         try {
             $arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$this.Tag
             Start-Process -FilePath $exe -ArgumentList $arguments
-        } catch { [void][Windows.Forms.MessageBox]::Show($_.Exception.Message) }
+        } catch { [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa') }
     })
-    $form.Controls.Add($button)
-    $y+=72
 }
-$note=[Windows.Forms.Label]::new()
-$note.SetBounds(10,296,410,44)
-$note.Text=([uri]::UnescapeDataString('%D8%A3%D8%AF%D8%AE%D9%84%20%D8%B1%D9%85%D8%B2%20%D8%A7%D9%84%D8%AF%D8%AE%D9%88%D9%84%20%D9%81%D9%8A%20%D9%86%D8%A7%D9%81%D8%B0%D8%A9%20%D8%A7%D9%84%D8%AA%D9%8A%D8%B1%D9%85%D9%86%D9%84%20%D8%B9%D9%86%D8%AF%20%D8%A7%D9%84%D8%B7%D9%84%D8%A8'))
-$note.TextAlign='MiddleCenter'
-$note.Font=[Drawing.Font]::new('Segoe UI',10)
-$form.Controls.Add($note)
-try { [void]$form.ShowDialog() } finally { $form.Dispose() }
-
+[void]$window.ShowDialog()
 '@
 $path=Join-Path $env:LOCALAPPDATA ('MorabaaMenu-'+[guid]::NewGuid().ToString('N')+'.ps1')
+$lock=$null
 try {
     [IO.File]::WriteAllText($path,$source,[Text.Encoding]::UTF8)
-    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -ExecutionPolicy RemoteSigned -File $path
+    $lock=[IO.File]::Open($path,'Open','Read','Read')
+    if ([IO.File]::ReadAllText($path) -cne $source) { throw 'Launcher content changed.' }
+    $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+    $admin=([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $launch=@{
+        FilePath=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        ArgumentList='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$path+'"'
+        Wait=$true
+        PassThru=$true
+        WindowStyle='Minimized'
+    }
+    if (!$admin) { $launch.Verb='RunAs' }
+    $process=Start-Process @launch
+    if ($process.ExitCode -ne 0) { throw 'Morabaa could not open. Check your PowerShell permissions.' }
+} catch {
+    $reason=$_.Exception.GetBaseException()
+    if ($reason.NativeErrorCode -eq 1223) { Write-Warning 'Administrator request cancelled.' } else { throw }
 } finally {
+    if ($lock) { $lock.Dispose() }
     Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
 }
 }
