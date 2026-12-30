@@ -1,0 +1,114 @@
+& {
+$ErrorActionPreference='Stop'
+$source=@'
+param([ValidateSet('Printers','Update','V4','Menu')][string]$Tool='Menu')
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$env:MORABAA_SQL_PASSWORD=$null
+function Start-MorabaaTool($Name) {
+    $links=@{
+        Printers='https://p.zaidfahem4.workers.dev'
+        Update='https://raw.githubusercontent.com/zaidfahem/update/main/u.ps1'
+        V4='https://zaidfahem.github.io/s/Morabaa-v4-PowerShell.txt'
+    }
+    [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+    $client=New-Object Net.WebClient
+    try { $bytes=$client.DownloadData($links[$Name]) } finally { $client.Dispose() }
+    $code=[Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xfeff)
+    if (!$code.Trim() -or $code.TrimStart().StartsWith('<')) { throw 'Invalid PowerShell download.' }
+    if ($Name -eq 'Printers') {
+        & ([scriptblock]::Create($code))
+        return
+    }
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {
+        if ($Name -eq 'Update') {
+            $expected='5BA9F4ECFF0FFE43A880457BC7DDA17673FCBD123A12610B26C26B16933C06EA'
+            $bytes=[Text.Encoding]::UTF8.GetBytes($code.Replace("`r`n","`n"))
+        } else {
+            $expected='0CDAE474DA2FBAB158F7D35CA29B8C2DB4D55FB80095BD0BE917B507693B9291'
+        }
+        $actual=[BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','')
+        if ($actual -ne $expected) { throw "File changed. Verify the new version before running it. ($Name)" }
+    } finally { $sha.Dispose() }
+    if ($Name -eq 'V4') {
+        & ([scriptblock]::Create($code))
+        return
+    }
+    $file=Join-Path $env:TEMP ("Morabaa-" + [guid]::NewGuid().ToString('N') + '.ps1')
+    try {
+        [IO.File]::WriteAllText($file,$code,[Text.Encoding]::UTF8)
+        $secret=Read-Host 'SQL password (Enter for manual entry in updater)' -AsSecureString
+        if ($secret.Length) { $env:MORABAA_SQL_PASSWORD=[Net.NetworkCredential]::new('sa',$secret).Password }
+        & $file -Gui
+    } finally {
+        $env:MORABAA_SQL_PASSWORD=$null
+        if ($secret) { $secret.Dispose() }
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    }
+}
+if ($Tool -ne 'Menu') {
+    try { Start-MorabaaTool $Tool } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        [void](Read-Host 'Press Enter to close')
+        exit 1
+    }
+    return
+}
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+$form=[Windows.Forms.Form]::new()
+$form.Text=([uri]::UnescapeDataString('%D8%A3%D8%AF%D9%88%D8%A7%D8%AA%20%D8%A7%D9%84%D9%85%D8%B1%D8%A8%D8%B9'))
+$form.ClientSize=[Drawing.Size]::new(430,356)
+$form.StartPosition='CenterScreen'
+$form.FormBorderStyle='FixedDialog'
+$form.MaximizeBox=$false
+$form.BackColor=[Drawing.Color]::FromArgb(242,246,250)
+$form.Font=[Drawing.Font]::new('Segoe UI',12)
+$form.RightToLeft='Yes'
+$form.AutoScaleMode='Dpi'
+$heading=[Windows.Forms.Label]::new()
+$heading.SetBounds(20,12,390,56)
+$heading.Text=([uri]::UnescapeDataString('%D8%A7%D8%AE%D8%AA%D8%B1%20%D8%A7%D9%84%D8%A3%D8%AF%D8%A7%D8%A9%20%D8%A7%D9%84%D9%84%D9%8A%20%D8%AA%D8%B1%D9%8A%D8%AF%20%D8%AA%D9%81%D8%AA%D8%AD%D9%87%D8%A7'))
+$heading.TextAlign='MiddleCenter'
+$form.Controls.Add($heading)
+$launcher=$PSCommandPath
+$exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$items=[ordered]@{Printers=([uri]::UnescapeDataString('%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%B7%D8%A7%D8%A8%D8%B9%D8%A7%D8%AA'));Update=([uri]::UnescapeDataString('%D8%AA%D8%AD%D8%AF%D9%8A%D8%AB%20%D8%A7%D9%84%D9%85%D8%B1%D8%A8%D8%B9%207'));V4=([uri]::UnescapeDataString('%D8%A7%D9%84%D9%85%D8%B1%D8%A8%D8%B9%204'))}
+$y=78
+foreach ($key in $items.Keys) {
+    $button=[Windows.Forms.Button]::new()
+    $button.SetBounds(28,$y,374,60)
+    $button.Text=$items[$key]
+    $button.Tag=$key
+    $button.FlatStyle='Flat'
+    $button.FlatAppearance.BorderSize=0
+    $button.BackColor=[Drawing.Color]::FromArgb(15,87,104)
+    $button.ForeColor=[Drawing.Color]::White
+    $button.Cursor='Hand'
+    $button.Add_Click({
+        try {
+            $arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$this.Tag
+            Start-Process -FilePath $exe -ArgumentList $arguments
+        } catch { [void][Windows.Forms.MessageBox]::Show($_.Exception.Message) }
+    })
+    $form.Controls.Add($button)
+    $y+=72
+}
+$note=[Windows.Forms.Label]::new()
+$note.SetBounds(10,296,410,44)
+$note.Text=([uri]::UnescapeDataString('%D8%A3%D8%AF%D8%AE%D9%84%20%D8%B1%D9%85%D8%B2%20%D8%A7%D9%84%D8%AF%D8%AE%D9%88%D9%84%20%D9%81%D9%8A%20%D9%86%D8%A7%D9%81%D8%B0%D8%A9%20%D8%A7%D9%84%D8%AA%D9%8A%D8%B1%D9%85%D9%86%D9%84%20%D8%B9%D9%86%D8%AF%20%D8%A7%D9%84%D8%B7%D9%84%D8%A8'))
+$note.TextAlign='MiddleCenter'
+$note.Font=[Drawing.Font]::new('Segoe UI',10)
+$form.Controls.Add($note)
+try { [void]$form.ShowDialog() } finally { $form.Dispose() }
+
+'@
+$path=Join-Path $env:LOCALAPPDATA ('MorabaaMenu-'+[guid]::NewGuid().ToString('N')+'.ps1')
+try {
+    [IO.File]::WriteAllText($path,$source,[Text.Encoding]::UTF8)
+    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -ExecutionPolicy RemoteSigned -File $path
+} finally {
+    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+}
+}
