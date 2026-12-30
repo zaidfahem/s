@@ -8,7 +8,7 @@ $env:MORABAA_SQL_PASSWORD=$null
 function Start-MorabaaTool($Name) {
     $links=@{
         Printers='https://p.zaidfahem4.workers.dev'
-        Update='https://raw.githubusercontent.com/zaidfahem/update/main/u.ps1'
+        Update='https://raw.githubusercontent.com/zaidfahem/update/de52cfc73f897c81e136d39b7c4eb4042bbe7635/u.ps1'
         V4='https://zaidfahem.github.io/s/Morabaa-v4-PowerShell.txt'
     }
     [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
@@ -23,7 +23,7 @@ function Start-MorabaaTool($Name) {
     $sha=[Security.Cryptography.SHA256]::Create()
     try {
         if ($Name -eq 'Update') {
-            $expected='5BA9F4ECFF0FFE43A880457BC7DDA17673FCBD123A12610B26C26B16933C06EA'
+            $expected='37CACDB28F4F7214EFCC1A611303886C3FAC91D452B9098EB5442AD933042697'
             $bytes=[Text.Encoding]::UTF8.GetBytes($code.Replace("`r`n","`n"))
         } else {
             $expected='0CDAE474DA2FBAB158F7D35CA29B8C2DB4D55FB80095BD0BE917B507693B9291'
