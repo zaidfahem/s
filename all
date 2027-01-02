@@ -1,7 +1,7 @@
 & {
 $ErrorActionPreference='Stop'
 $source=@'
-param([ValidateSet('Printers','Update','V4','Menu')][string]$Tool='Menu')
+param([ValidateSet('Printers','Update','V4','Menu')][string]$Tool='Menu',[ValidatePattern('^[a-f0-9]{32}$')][string]$ReadyId)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $env:MORABAA_SQL_PASSWORD=$null
@@ -169,11 +169,19 @@ $window=[Windows.Markup.XamlReader]::Parse($xml)
 $window.FindName('TitleBar').Add_MouseLeftButtonDown({ if ($_.LeftButton -eq 'Pressed') { $window.DragMove() } })
 $window.FindName('Min').Add_Click({ $window.WindowState='Minimized' })
 $window.FindName('Quit').Add_Click({ $window.Close() })
+$readySignal=$null
+$menuLock=$null
+$ownsFile=$ReadyId -and ([IO.Path]::GetFileName($PSCommandPath) -eq ('MorabaaMenu-'+$ReadyId+'.ps1'))
+if ($ownsFile) {
+    $menuLock=[IO.File]::Open($PSCommandPath,'Open','Read','Read')
+    $readySignal=[Threading.EventWaitHandle]::OpenExisting('Local\MorabaaReady_'+$ReadyId)
+}
 $window.Add_ContentRendered({
     $window.WindowState='Normal'
     [void]$window.Activate()
     $window.Topmost=$false
     [void]$window.FindName('Printers').Focus()
+    if ($readySignal) { [void]$readySignal.Set() }
 })
 $launcher=$PSCommandPath
 $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -181,13 +189,24 @@ foreach ($key in 'Printers','Update','V4') {
     $window.FindName($key).Add_Click({
         try {
             $arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$this.Tag
-            Start-Process -FilePath $exe -ArgumentList $arguments
+            $style=if ($this.Tag -eq 'Printers') { 'Normal' } else { 'Hidden' }
+            Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle $style
         } catch { [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa') }
     })
 }
-[void]$window.ShowDialog()
+try { [void]$window.ShowDialog() } finally {
+    if ($readySignal) { $readySignal.Dispose() }
+    if ($menuLock) {
+        $menuLock.Dispose()
+        Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+    }
+}
 '@
-$path=Join-Path $env:LOCALAPPDATA ('MorabaaMenu-'+[guid]::NewGuid().ToString('N')+'.ps1')
+$id=[guid]::NewGuid().ToString('N')
+$path=Join-Path $env:LOCALAPPDATA ('MorabaaMenu-'+$id+'.ps1')
+$signal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,'Local\MorabaaReady_'+$id)
+$opened=$false
+$process=$null
 $lock=$null
 try {
     [IO.File]::WriteAllText($path,$source,[Text.Encoding]::UTF8)
@@ -197,19 +216,28 @@ try {
     $admin=([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $launch=@{
         FilePath=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        ArgumentList='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$path+'"'
-        Wait=$true
+        ArgumentList='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$path+'" -ReadyId '+$id
         PassThru=$true
         WindowStyle='Hidden'
     }
     if (!$admin) { $launch.Verb='RunAs' }
     $process=Start-Process @launch
-    if ($process.ExitCode -ne 0) { throw 'Morabaa could not open. Check your PowerShell permissions.' }
+    while (!$signal.WaitOne(150)) {
+        if ($process.HasExited) { throw 'Morabaa could not open. Check your PowerShell permissions.' }
+    }
+    $opened=$true
 } catch {
     $reason=$_.Exception.GetBaseException()
     if ($reason.NativeErrorCode -eq 1223) { Write-Warning 'Administrator request cancelled.' } else { throw }
 } finally {
     if ($lock) { $lock.Dispose() }
-    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    $signal.Dispose()
+    if (!$opened -or $process.HasExited) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+    if ($process) { $process.Dispose() }
+}
+# Only close the invoking interactive console, never another terminal or editor.
+if ($opened -and $Host.Name -eq 'ConsoleHost' -and !$PSSenderInfo -and !(Get-Job -ErrorAction SilentlyContinue | Where-Object { $_.State -in 'Running','NotStarted','Blocked','Suspended' })) {
+    $Host.SetShouldExit(0)
 }
 }
+
