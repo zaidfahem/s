@@ -90,7 +90,7 @@ if (!(Test-Administrator)) { throw 'Administrator approval is required.' }
 if ($Tool -ne 'Menu') {
     try { Start-MorabaaTool $Tool } catch {
         [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa','OK','Error')
-        exit 1
+        exit 41
     }
     return
 }
@@ -127,7 +127,7 @@ $xml=@"
 <Grid>
 <StackPanel HorizontalAlignment="Right">
 <TextBlock Text="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" FlowDirection="RightToLeft" FontSize="26" FontWeight="Bold" Foreground="White"/>
-<TextBlock Text="&#1575;&#1582;&#1578;&#1585; &#1575;&#1604;&#1571;&#1583;&#1575;&#1577; &#1575;&#1604;&#1604;&#1610; &#1578;&#1585;&#1610;&#1583; &#1578;&#1601;&#1578;&#1581;&#1607;&#1575;" FlowDirection="RightToLeft" FontSize="14" Foreground="#A6B6CC" Margin="0,5,0,0"/>
+<TextBlock Text="&#1575;&#1582;&#1578;&#1585; &#1575;&#1604;&#1571;&#1583;&#1575;&#1577; &#1575;&#1604;&#1604;&#1610; &#1578;&#1585;&#1610;&#1583; &#1578;&#1601;&#1578;&#1581;&#1607;&#1575;" FlowDirection="RightToLeft" Name="Status" FontSize="14" Foreground="#A6B6CC" Margin="0,5,0,0"/>
 </StackPanel>
 <Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#133733" CornerRadius="14" Padding="12,5">
 <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#4CE3B4" Margin="0,0,7,0"/><TextBlock Text="&#1605;&#1587;&#1572;&#1608;&#1604;" FontSize="13" Foreground="#C0F9E9"/></StackPanel></Border>
@@ -185,15 +185,54 @@ $window.Add_ContentRendered({
 })
 $launcher=$PSCommandPath
 $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$status=$window.FindName('Status')
+$idle=$status.Text
+$pendingTools=@{}
+$watch=[Windows.Threading.DispatcherTimer]::new()
+$watch.Interval=[TimeSpan]::FromMilliseconds(200)
+$watch.Add_Tick({
+    foreach ($name in @($pendingTools.Keys)) {
+        $item=$pendingTools[$name]
+        $child=$item.Process
+        $child.Refresh()
+        if ($child.HasExited -or $child.MainWindowHandle -ne [IntPtr]::Zero -or [datetime]::UtcNow -gt $item.Deadline) {
+            $pendingTools.Remove($name)
+            $window.FindName($name).IsEnabled=$true
+            if ($child.HasExited -and $child.ExitCode -notin 0,41) {
+                [void][Windows.MessageBox]::Show($window,('PowerShell failed to start '+$name+' ('+$child.ExitCode+')'),'Morabaa')
+            }
+            $child.Dispose()
+        }
+    }
+    if (!$pendingTools.Count) { $watch.Stop(); $status.Text=$idle; if ($window.Tag -eq 'CloseWhenReady') { $window.Close() } }
+})
 foreach ($key in 'Printers','Update','V4') {
     $window.FindName($key).Add_Click({
+        param($button,$click)
+        $name=[string]$button.Tag
         try {
-            $arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$this.Tag
-            $style=if ($this.Tag -eq 'Printers') { 'Normal' } else { 'Hidden' }
-            Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle $style
-        } catch { [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa') }
+            if ($name -notin 'Printers','Update','V4') { throw 'Unknown tool' }
+            if (![IO.File]::Exists($launcher)) { throw 'The launcher file is missing. Reopen Morabaa.' }
+            $info=[Diagnostics.ProcessStartInfo]::new()
+            $info.FileName=$exe
+            $info.WorkingDirectory=[IO.Path]::GetDirectoryName($launcher)
+            $info.Arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$name
+            $info.UseShellExecute=($name -eq 'Printers')
+            $info.CreateNoWindow=($name -ne 'Printers')
+            $info.WindowStyle='Normal'
+            $child=[Diagnostics.Process]::Start($info)
+            if (!$child) { throw 'Unable to start PowerShell' }
+            $pendingTools[$name]=@{Process=$child;Deadline=[datetime]::UtcNow.AddSeconds(25)}
+            $button.IsEnabled=$false
+            $status.Text=[uri]::UnescapeDataString('%D8%AC%D8%A7%D8%B1%D9%8A%20%D9%81%D8%AA%D8%AD%20%D8%A7%D9%84%D8%A3%D8%AF%D8%A7%D8%A9%E2%80%A6')
+            $watch.Start()
+        } catch { [void][Windows.MessageBox]::Show($window,$_.Exception.Message,'Morabaa') }
     })
 }
+$window.Add_Closing({
+    param($sender,$evt)
+    if ($pendingTools.Count) { $evt.Cancel=$true; $window.Tag='CloseWhenReady'; $window.WindowState='Minimized' }
+})
 try { [void]$window.ShowDialog() } finally {
     if ($readySignal) { $readySignal.Dispose() }
     if ($menuLock) {
