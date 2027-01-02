@@ -8,7 +8,7 @@ $env:MORABAA_SQL_PASSWORD=$null
 Add-Type -AssemblyName System.Net.Http
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $baseUrl='https://raw.githubusercontent.com/zaidfahem/update/'
-$backup='45c3dad18194be6b04aa586215e46dd1afddafe3:DAF9A530D2A2139A622DE62B3A4DE34A253C7D4A12561E26E9880FEC32B5E878:4e6c6f2ccc45f0f7cf00a92e9e37db8435ad2859:77A3EA8316BB01AA048AB342A5C42D2116A7D58B1C45095D4B791078FD59C345:2026-12-30.4'
+$backup='4b7fa4bc3f66ade3d388b6f0297bb101672cb3c1:41FABB1A0C2F41A08F82AF7983567CBF5940825FAA3F1E09C504162521D5CCC5:4b1f092c8902ef05d9341c0044cd5c604618b336:09B3F937AA1917F129A8815F22C70429B5208039704256AA5D4F9AE33C8CBB54:2027-01-02.4'
 function Read-Release([string]$Text) {
     # Read metadata only. Never execute downloaded launcher text.
     $text=$Text.TrimStart([char]0xfeff).Replace([string][char]13+[char]10,[string][char]10)
@@ -19,8 +19,15 @@ function Read-Release([string]$Text) {
     $template=$text -creplace '\b[a-fA-F0-9]{40}\b','REV' -creplace '\b[a-fA-F0-9]{64}\b','HASH' -creplace 'build [0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+','build VERSION'
     $sha=[Security.Cryptography.SHA256]::Create()
     try { $fingerprint=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($template))).Replace('-','') } finally { $sha.Dispose() }
-    if ($fingerprint -ne 'D436FB4DD4F49FAFC6EEE53E5E45BAEE20E3E911DAE4A717B5D90C9C66BC9115') { throw 'Unknown release format' }
+    if ($fingerprint -ne '8C31BD734A7A32077CC360EB9B50B46E06161DFE0BC1F4CD3329F8BF2F836146') { throw 'Unknown release format' }
     return ($refs[0].Value,$hashes[0].Value,$refs[1].Value,$hashes[1].Value,$build.Groups[1].Value -join ':')
+}
+function Get-VerifiedFileHash([string]$FilePath) {
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {
+        $stream=[IO.File]::OpenRead($FilePath)
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') } finally { $stream.Dispose() }
+    } finally { $sha.Dispose() }
 }
 function Start-Release([string]$Spec) {
     if ($Spec -notmatch '\A[0-9a-f]{40}:[0-9a-f]{64}:[0-9a-f]{40}:[0-9a-f]{64}:[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+\z') { throw 'Invalid version' }
@@ -35,7 +42,7 @@ function Start-Release([string]$Spec) {
         $two=$http.GetByteArrayAsync($baseUrl+$guiRev+'/MorabaaUpdaterGui.ps1')
         [IO.File]::WriteAllBytes($engine,$one.GetAwaiter().GetResult())
         [IO.File]::WriteAllBytes($gui,$two.GetAwaiter().GetResult())
-        if ((Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash -ne $engineHash -or (Get-FileHash -LiteralPath $gui -Algorithm SHA256).Hash -ne $guiHash) { throw 'SHA-256 verification failed. Update stopped.' }
+        if ((Get-VerifiedFileHash $engine) -ne $engineHash -or (Get-VerifiedFileHash $gui) -ne $guiHash) { throw 'SHA-256 verification failed. Update stopped.' }
         & $gui -EnginePath $engine
     } finally {
         $http.Dispose()
@@ -62,7 +69,7 @@ function Start-MorabaaTool($Name) {
     }
     $links=@{
         Printers='https://p.zaidfahem4.workers.dev'
-        V4='https://zaidfahem.github.io/s/Morabaa-v4-PowerShell.txt'
+        V4='https://raw.githubusercontent.com/zaidfahem/s/main/Morabaa-v4-PowerShell.txt'
     }
     [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
     $client=New-Object Net.WebClient
@@ -88,7 +95,13 @@ function Test-Administrator {
 Add-Type -AssemblyName PresentationFramework
 if (!(Test-Administrator)) { throw 'Administrator approval is required.' }
 if ($Tool -ne 'Menu') {
-    try { Start-MorabaaTool $Tool } catch {
+    try {
+        if ($ReadyId) {
+            $started=[Threading.EventWaitHandle]::OpenExisting('Local\MorabaaTool_'+$ReadyId)
+            try { [void]$started.Set() } finally { $started.Dispose() }
+        }
+        Start-MorabaaTool $Tool
+    } catch {
         [void][Windows.MessageBox]::Show($_.Exception.Message,'Morabaa','OK','Error')
         exit 41
     }
@@ -195,7 +208,8 @@ $watch.Add_Tick({
         $item=$pendingTools[$name]
         $child=$item.Process
         $child.Refresh()
-        if ($child.HasExited -or $child.MainWindowHandle -ne [IntPtr]::Zero -or [datetime]::UtcNow -gt $item.Deadline) {
+        if ($child.HasExited -or ($item.Signal.WaitOne(0) -and ($child.MainWindowHandle -ne [IntPtr]::Zero -or [datetime]::UtcNow -gt $item.Deadline))) {
+            $item.Signal.Dispose()
             $pendingTools.Remove($name)
             $window.FindName($name).IsEnabled=$true
             if ($child.HasExited -and $child.ExitCode -notin 0,41) {
@@ -216,13 +230,14 @@ foreach ($key in 'Printers','Update','V4') {
             $info=[Diagnostics.ProcessStartInfo]::new()
             $info.FileName=$exe
             $info.WorkingDirectory=[IO.Path]::GetDirectoryName($launcher)
-            $info.Arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$name
-            $info.UseShellExecute=($name -eq 'Printers')
-            $info.CreateNoWindow=($name -ne 'Printers')
-            $info.WindowStyle='Normal'
-            $child=[Diagnostics.Process]::Start($info)
-            if (!$child) { throw 'Unable to start PowerShell' }
-            $pendingTools[$name]=@{Process=$child;Deadline=[datetime]::UtcNow.AddSeconds(25)}
+            $token=[guid]::NewGuid().ToString('N')
+            $info.Arguments='-NoProfile -STA -ExecutionPolicy RemoteSigned -File "'+$launcher+'" -Tool '+$name+' -ReadyId '+$token
+            $info.UseShellExecute=$true
+            $info.WindowStyle=if ($name -eq 'Printers') { 'Normal' } else { 'Minimized' }
+            $evtReady=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,'Local\MorabaaTool_'+$token)
+            try { $child=[Diagnostics.Process]::Start($info) } catch { $evtReady.Dispose(); throw }
+            if (!$child) { $evtReady.Dispose(); throw 'Unable to start PowerShell' }
+            $pendingTools[$name]=@{Process=$child;Signal=$evtReady;Deadline=[datetime]::UtcNow.AddSeconds(25)}
             $button.IsEnabled=$false
             $status.Text=[uri]::UnescapeDataString('%D8%AC%D8%A7%D8%B1%D9%8A%20%D9%81%D8%AA%D8%AD%20%D8%A7%D9%84%D8%A3%D8%AF%D8%A7%D8%A9%E2%80%A6')
             $watch.Start()
