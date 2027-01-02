@@ -107,6 +107,48 @@ if ($Tool -ne 'Menu') {
     }
     return
 }
+# Only activate a window owned by the selected process, never its console.
+$canFocus=$false
+try {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class MorabaaFocus {
+    private delegate bool Visitor(IntPtr h, IntPtr arg);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Visitor callback, IntPtr arg);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder name,int n);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int cmd);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
+    public static bool Activate(int pid, IntPtr menu, bool selected) {
+        IntPtr target=IntPtr.Zero;
+        EnumWindows(delegate(IntPtr h,IntPtr unused) {
+            uint owner;
+            GetWindowThreadProcessId(h,out owner);
+            if(owner!=pid || !IsWindowVisible(h) || !IsWindowEnabled(h)) return true;
+            var cls=new StringBuilder(256);
+            GetClassName(h,cls,cls.Capacity);
+            string name=cls.ToString();
+            if(!name.StartsWith("WindowsForms10.") && !name.StartsWith("HwndWrapper") && name!="#32770") return true;
+            target=h;
+            return false;
+        },IntPtr.Zero);
+        if(target==IntPtr.Zero) return false;
+        IntPtr current=GetForegroundWindow();
+        if(IsIconic(target)) { ShowWindowAsync(target,selected ? 9 : 4); return false; }
+        if(!selected || current==target || (current!=menu && current!=IntPtr.Zero)) return true;
+        return SetForegroundWindow(target);
+    }
+}
+"@
+    $canFocus=$true
+} catch { Write-Warning 'Automatic window activation unavailable.' }
 $xml=@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="&#1571;&#1583;&#1608;&#1575;&#1578; &#1575;&#1604;&#1605;&#1585;&#1576;&#1593;" Width="470" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" WindowStyle="None" ShowActivated="True" Topmost="True" Background="#0E141F" FontFamily="Segoe UI">
 <Window.Resources>
@@ -201,6 +243,8 @@ $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $status=$window.FindName('Status')
 $idle=$status.Text
 $pendingTools=@{}
+$focusRequest=@{Id=0}
+$menuHandle=[Windows.Interop.WindowInteropHelper]::new($window)
 $watch=[Windows.Threading.DispatcherTimer]::new()
 $watch.Interval=[TimeSpan]::FromMilliseconds(200)
 $watch.Add_Tick({
@@ -208,7 +252,14 @@ $watch.Add_Tick({
         $item=$pendingTools[$name]
         $child=$item.Process
         $child.Refresh()
-        if ($child.HasExited -or ($item.Signal.WaitOne(0) -and ($child.MainWindowHandle -ne [IntPtr]::Zero -or [datetime]::UtcNow -gt $item.Deadline))) {
+        $done=$child.HasExited
+        if (!$done -and $item.Signal.WaitOne(0)) {
+            if ($canFocus) {
+                $done=[MorabaaFocus]::Activate($child.Id,$menuHandle.Handle,($focusRequest.Id -eq $child.Id))
+            } else { $done=$child.MainWindowHandle -ne [IntPtr]::Zero }
+            if ($window.Tag -eq 'CloseWhenReady' -or [datetime]::UtcNow -gt $item.Deadline) { $done=$true }
+        }
+        if ($done) {
             $item.Signal.Dispose()
             $pendingTools.Remove($name)
             $window.FindName($name).IsEnabled=$true
@@ -237,7 +288,9 @@ foreach ($key in 'Printers','Update','V4') {
             $evtReady=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,'Local\MorabaaTool_'+$token)
             try { $child=[Diagnostics.Process]::Start($info) } catch { $evtReady.Dispose(); throw }
             if (!$child) { $evtReady.Dispose(); throw 'Unable to start PowerShell' }
-            $pendingTools[$name]=@{Process=$child;Signal=$evtReady;Deadline=[datetime]::UtcNow.AddSeconds(25)}
+            $focusRequest.Id=$child.Id
+            if ($canFocus) { [void][MorabaaFocus]::AllowSetForegroundWindow($child.Id) }
+            $pendingTools[$name]=@{Process=$child;Signal=$evtReady;Deadline=[datetime]::UtcNow.AddSeconds($(if ($name -eq 'Printers') { 1 } else { 25 }))}
             $button.IsEnabled=$false
             $status.Text=[uri]::UnescapeDataString('%D8%AC%D8%A7%D8%B1%D9%8A%20%D9%81%D8%AA%D8%AD%20%D8%A7%D9%84%D8%A3%D8%AF%D8%A7%D8%A9%E2%80%A6')
             $watch.Start()
